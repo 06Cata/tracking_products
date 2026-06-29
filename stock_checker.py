@@ -33,6 +33,11 @@ PRODUCTS = [
         "url": "https://shop.mjac.moj.gov.tw/06/_pages/product/show.php?num=65",
         "data_no": "65",
     },
+    {
+        "name": "桃妮 生巧克力",
+        "url": "https://shop.mjac.moj.gov.tw/03/_pages/product/show.php?num=54",
+        "data_no": "54",
+    },
 ]
 
 TO_EMAIL = os.getenv("TO_EMAIL", "catalinakuowork@gmail.com")
@@ -42,11 +47,13 @@ SMTP_USER = os.getenv("SMTP_USER", "")
 SMTP_PASS = os.getenv("SMTP_PASS", "")
 
 
-def check_stock(url: str) -> bool:
+def check_stock(url: str) -> str:
     """
     檢查單一商品庫存狀態
     Returns:
-        True = 有貨, False = 缺貨
+        "in_stock" = 有貨（加入購物車/立即結帳）
+        "waiting" = 缺貨（貨到通知我）
+        "display_only" = 展示中
     """
     headers = {
         "User-Agent": (
@@ -65,11 +72,19 @@ def check_stock(url: str) -> bool:
     buy_now_btn = soup.find("div", class_="buynow")
 
     if add_cart_btn and "canbuy" in add_cart_btn.get("class", []):
-        return True
+        return "in_stock"
     if buy_now_btn and "canbuy" in buy_now_btn.get("class", []):
-        return True
+        return "in_stock"
 
-    return False
+    # 檢查 nobuy 按鈕的文字來區分「貨到通知我」和「展示中」
+    nobuy_btns = soup.find_all("div", id="nobuy")
+    for btn in nobuy_btns:
+        if "d-block" in btn.get("class", []):
+            text = btn.get_text(strip=True)
+            if "展示中" in text:
+                return "display_only"
+
+    return "waiting"
 
 
 def send_notification(results: list[dict]):
@@ -83,11 +98,13 @@ def send_notification(results: list[dict]):
     for item in results:
         name = item["name"]
         url = item["url"]
-        in_stock = item["in_stock"]
+        status = item["status"]
 
-        if in_stock:
+        if status == "in_stock":
             any_in_stock = True
             lines.append(f"✅ {name} → 現在有貨！趕快去搶購 🛒")
+        elif status == "display_only":
+            lines.append(f"🖼️ {name} → 展示中（尚未開賣）")
         else:
             lines.append(f"⏳ {name} → 目前還在等通知，尚未補貨")
         lines.append(f"   商品頁面: {url}")
@@ -122,13 +139,17 @@ def main():
     results = []
     for product in PRODUCTS:
         print(f"🔍 正在檢查: {product['name']} ({product['url']})")
-        in_stock = check_stock(product["url"])
-        status = "有貨 ✅" if in_stock else "缺貨 ❌（貨到通知我）"
-        print(f"   📊 庫存狀態: {status}")
+        status = check_stock(product["url"])
+        status_map = {
+            "in_stock": "有貨 ✅",
+            "waiting": "缺貨 ❌（貨到通知我）",
+            "display_only": "展示中 🖼️",
+        }
+        print(f"   📊 庫存狀態: {status_map.get(status, status)}")
         results.append({
             "name": product["name"],
             "url": product["url"],
-            "in_stock": in_stock,
+            "status": status,
         })
 
     send_notification(results)
