@@ -38,6 +38,11 @@ PRODUCTS = [
         "url": "https://shop.mjac.moj.gov.tw/03/_pages/product/show.php?num=54",
         "data_no": "54",
     },
+    {
+        "name": "宜蘭 生可可",
+        "url": "https://shop.mjac.moj.gov.tw/19/_pages/product/show.php?num=33",
+        "data_no": "33",
+    },
 ]
 
 TO_EMAIL = os.getenv("TO_EMAIL", "catalinakuowork@gmail.com")
